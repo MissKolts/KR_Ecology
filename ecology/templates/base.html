@@ -10,7 +10,7 @@
 <body class="{{ 'workspace' if g.user else 'guest' }}">
   {% if g.user %}
   <aside class="sidebar">
-    <a class="brand" href="{{ url_for('web.dashboard') }}">Экология<br>хранения</a>
+    <a class="brand" href="{{ url_for('web.dashboard') }}">Экология<br> хранения</a>
     <nav aria-label="Главное меню">
     {% macro nav(endpoint, label, related=()) %}
       <a href="{{ url_for('web.' ~ endpoint) }}" {% if request.endpoint in ('web.' ~ endpoint,) + related %}aria-current="page"{% endif %}>{{ label }}</a>

@@ -3,7 +3,7 @@
 {% block content %}
 <header class="page-head">
   <div><h1>Оценка хранения</h1>
-  <p>{{ 'Личный каталог' if g.user.role == 'owner' else 'Каталог организации' }} · {{ report.date }} · {{ report.count }} объектов · {{ users }} {{ 'пользователь' if users == 1 else 'пользователя в системе' }}</p></div>
+  <p>{{ 'Личный каталог' if g.user.role == 'owner' else 'Каталог организации' }} · {{ report.date }} · Объектов: {{ report.count }} · Пользователей: {{ users }}</p></div>
   <div class="toolbar">
   {% if g.user.role in ('admin', 'auditor') %}<a class="button secondary" href="{{ url_for('web.export_report') }}">Скачать CSV</a>{% endif %}
   {% if g.user.role != 'auditor' and report.count %}
