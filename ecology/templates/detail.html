@@ -23,8 +23,8 @@
   </section>
   <section class="panel"><h2>Проверка и действия</h2>
     <p>{{ flags|join(', ') or 'Замечаний по правилам проверки нет.' }}</p>
-    {% if item.duplicate_confirmed and is_duplicate %}<p>Дубликат подтвержден дата-стюардом.</p>{% endif %}
-    {% if not item.duplicate_confirmed and is_duplicate and g.user.role == 'steward' %}
+    {% if keeper and item.duplicate_confirmed == keeper %}<p>Дубликат подтвержден дата-стюардом.</p>{% endif %}
+    {% if keeper and item.duplicate_confirmed != keeper and g.user.role == 'steward' %}
     <form method="post" action="{{ url_for('web.verify_duplicate', key=item.id) }}">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary">Подтвердить дубликат</button>
     </form>

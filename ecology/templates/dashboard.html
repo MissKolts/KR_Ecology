@@ -76,8 +76,11 @@
   {% if history is none %}<p role="status">История недоступна. Проверьте соединение с Redis.</p>
   {% elif not history %}<p>Сохраненные срезы появятся здесь.</p>
   {% else %}
-    <div class="legend"><span class="replica">{{ methods.replica }}</span><span class="ec">{{ methods.ec }}</span><span class="tier">{{ methods.tier }}</span></div>
-    <canvas id="index-chart" height="230" aria-label="График индексов экологичности" role="img"
+    <div class="chart-tools">
+      <select id="chart-mode" aria-label="Показатель графика"><option value="index">Экологичность</option><option value="toxicity">Токсичность</option></select>
+      <div class="legend"><span class="replica">{{ methods.replica }}</span><span class="ec">{{ methods.ec }}</span><span class="tier">{{ methods.tier }}</span></div>
+    </div>
+    <canvas id="index-chart" height="230" aria-label="Динамика индексов экологичности и токсичности" role="img"
             data-history="{{ history | tojson | forceescape }}"></canvas>
     <details><summary>Срезы и изменение логического объема</summary>
       <div class="table-scroll"><table>
@@ -97,9 +100,9 @@
 <section class="panel">
   <h2>Распределение по узлам</h2>
   <div class="table-scroll"><table>
-  <thead><tr><th>Схема</th>{% for n in range(1, 7) %}<th class="num">Узел {{ n }}</th>{% endfor %}</tr></thead>
+  <thead><tr><th>Схема</th>{% for n in range(1, 7) %}<th class="num">Узел {{ n }}</th>{% endfor %}<th class="num">Чтение для восстановления, макс.</th></tr></thead>
   <tbody>{% for key, row in report.methods.items() %}<tr><th scope="row">{{ methods[key] }}</th>
-  {% for value in row.nodes %}<td class="num">{{ value|size }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  {% for value in row.nodes %}<td class="num">{{ value|size }}</td>{% endfor %}<td class="num">{{ row.max_rebuild_read|size }}</td></tr>{% endfor %}</tbody>
   </table></div>
   <p class="fine">Веса: объем {{ (weights[0]*100)|num(0) }} %, избыточность {{ (weights[1]*100)|num(0) }} %, актуальность {{ (weights[2]*100)|num(0) }} %, качество {{ (weights[3]*100)|num(0) }} %. Бюджет {{ cfg.budget|num(3) }} ГиБ. Тариф {{ cfg.price|num }} ₽/(ГиБ·мес.), расход {{ cfg.energy|num(4) }} кВт·ч/(ГиБ·мес.).</p>
 </section>

@@ -1,5 +1,6 @@
 import hmac
 import json
+import os
 import re
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -11,7 +12,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import undefer
 
 from .db import Action, Asset, Setting, User, new_id
-from .domain import InputError, fernet, open_token, seal
+from .domain import InputError, decode_content, open_token, seal
 
 
 BACKUP_ID = re.compile(r"\d{8}T\d{12}-[a-f0-9]{8}\Z")
@@ -114,7 +115,6 @@ def create_backup(db, kind):
         try:
             json.dump(envelope, file)
             file.flush()
-            import os
             os.fsync(file.fileno())
             partial.replace(backup_folder() / f"{key}.json")
         finally:
@@ -129,7 +129,7 @@ def verify_state(db, state):
             raise InputError("Для восстановления требуется учетная запись владельца.")
         info = open_token(entry["metadata"].encode("ascii"))
         if entry["content"] is not None:
-            content = fernet().decrypt(entry["content"].encode("ascii"))
+            content = decode_content(entry["content"].encode("ascii"), info)
             if len(content) != info["size"] or not hmac.compare_digest(sha256(content).hexdigest(), info["sha256"]):
                 raise InputError(f"Не совпала контрольная сумма файла «{info['name']}».")
     for value in state["settings"].values():

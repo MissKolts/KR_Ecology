@@ -1,8 +1,10 @@
+import gzip
+
 from sqlalchemy import select
 
 from .assessment import on_schedule
 from .db import Action, Asset
-from .domain import InputError, asset_data, audit, rules, seal
+from .domain import InputError, asset_data, audit, fernet, rules, seal
 
 
 ACTIONS = {"archive": "Архивирование", "delete": "Удаление"}
@@ -41,8 +43,7 @@ def decide(db, action, approve, actor):
     if action.kind == "delete":
         db.delete(asset)
     else:
-        item["archived"] = True
-        save_metadata(asset, item)
+        archive_asset(asset, item)
     action.status = "done"
     audit(db, actor, "Исполнение заявки", f"{ACTIONS[action.kind]} · {item['name']} · {asset.id}")
     return "Операция выполнена."
@@ -54,6 +55,17 @@ def save_metadata(asset, data):
     asset.revision += 1
 
 
+def archive_asset(asset, item):
+    if asset.content_token is not None and item.get("encoding") != "gzip":
+        content = fernet().decrypt(asset.content_token)
+        compressed = gzip.compress(content, compresslevel=6, mtime=0)
+        if len(compressed) < len(content):
+            asset.content_token = fernet().encrypt(compressed)
+            item["encoding"] = "gzip"
+    item["archived"] = True
+    save_metadata(asset, item)
+
+
 def run_retention(db, today, actor="планировщик"):
     policy = rules(db)
     archived = queued = 0
@@ -63,8 +75,7 @@ def run_retention(db, today, actor="планировщик"):
     for asset in db.scalars(select(Asset)):
         item = asset_data(asset)
         if not item["archived"] and on_schedule(item, today, policy, 0):
-            item["archived"] = True
-            save_metadata(asset, item)
+            archive_asset(asset, item)
             item["revision"] = asset.revision
             audit(db, actor, "Автоархивирование", f"{item['name']} · {asset.id}")
             archived += 1

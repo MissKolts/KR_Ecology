@@ -1,6 +1,7 @@
 const chart = document.querySelector("#index-chart");
 
 if (chart) {
+  const selector = document.querySelector("#chart-mode");
   const history = JSON.parse(chart.dataset.history).slice(-12);
   const methods = [
     ["replica", "#416aa3"],
@@ -12,6 +13,10 @@ if (chart) {
     const width = chart.clientWidth;
     const height = 230;
     const density = window.devicePixelRatio || 1;
+    const score = (entry, key) => {
+      const value = entry.indexes[key];
+      return value !== null && selector.value === "toxicity" ? 100 - value : value;
+    };
     chart.width = width * density;
     chart.height = height * density;
     const context = chart.getContext("2d");
@@ -52,7 +57,7 @@ if (chart) {
       context.beginPath();
       let started = false;
       history.forEach((point, index) => {
-        const value = point.indexes[method];
+        const value = score(point, method);
         if (value === null) {
           started = false;
           return;
@@ -63,7 +68,7 @@ if (chart) {
       });
       context.stroke();
       history.forEach((point, index) => {
-        const value = point.indexes[method];
+        const value = score(point, method);
         if (value !== null) {
           context.beginPath();
           context.arc(x(index), y(value), 3.5, 0, 2 * Math.PI);
@@ -74,5 +79,6 @@ if (chart) {
   }
 
   drawHistory();
+  selector.addEventListener("change", drawHistory);
   window.addEventListener("resize", drawHistory);
 }

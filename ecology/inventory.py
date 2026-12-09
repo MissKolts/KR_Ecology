@@ -144,7 +144,10 @@ def import_records(db, user, records):
         for key in ("archived", "duplicate_confirmed", "category", "kind", "department", "holder",
                     "family", "version"):
             row[key] = old[key]
+        if old.get("encoding") == "gzip":
+            row["encoding"] = "gzip"
         if row["sha256"] != old["sha256"]:
+            row.pop("encoding", None)
             row["archived"] = row["duplicate_confirmed"] = False
             asset.content_token = fernet().encrypt(content)
         if row != old:

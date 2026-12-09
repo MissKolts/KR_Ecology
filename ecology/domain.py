@@ -1,3 +1,4 @@
+import gzip
 import json
 from datetime import date
 from math import isfinite
@@ -41,6 +42,11 @@ def seal(value):
 
 def open_token(token):
     return json.loads(fernet().decrypt(token))
+
+
+def decode_content(token, metadata):
+    data = fernet().decrypt(token)
+    return gzip.decompress(data) if metadata.get("encoding") == "gzip" else data
 
 
 def settings(db):

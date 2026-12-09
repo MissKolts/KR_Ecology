@@ -72,12 +72,13 @@ meter { display: block; width: 100%; grid-column: span 2; height: .8rem; margin-
 meter::-webkit-meter-bar { background: #e6f1ed; border: 0; }
 meter::-webkit-meter-optimum-value { background: #188370; }
 meter::-moz-meter-bar { background: #188370; }
+.chart-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem 1rem; }
 .legend { display: flex; flex-wrap: wrap; gap: .6rem 1rem; font-size: .86rem; }
 .legend span::before { content: ""; display: inline-block; vertical-align: .08em; width: .65em; height: .65em; margin-right: .4em; border-radius: 50%; background: var(--dot); }
 .legend .replica { --dot: var(--chart-1); }
 .legend .ec { --dot: var(--chart-2); }
 .legend .tier { --dot: var(--chart-3); }
-canvas { display: block; width: 100%; margin-top: .6rem; }
+canvas { display: block; width: 100%; height: 230px; margin-top: .6rem; }
 details { margin-top: .9rem; color: var(--quiet); }
 details > * + * { margin-top: .65rem; }
 summary { cursor: pointer; color: var(--accent); }

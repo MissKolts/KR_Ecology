@@ -29,6 +29,10 @@ def age(value, today):
 
 
 def on_schedule(item, today, retention, offset):
+    modified = day(item["modified"])
+    created = day(item["created"])
+    if created and modified and created > modified:
+        return False
     elapsed = age(item["modified"], today)
     return elapsed is not None and elapsed >= retention[item["category"]][offset]
 
@@ -99,6 +103,7 @@ def quality(items, groups, today):
 
 def allocation(items, method, cold_ids, waste, deletion, archive, cfg, other_parts):
     node_bytes = [0] * 6
+    rebuild_reads = [0] * 6
     failures = {pair: 0 for pair in combinations(range(6), 2)}
     physical = waste_bytes = deletion_bytes = archive_bytes = 0
     for item in items:
@@ -107,6 +112,7 @@ def allocation(items, method, cold_ids, waste, deletion, archive, cfg, other_par
         size = sum(pieces.values())
         for node, count in pieces.items():
             node_bytes[node] += count
+            rebuild_reads[node] += count * needed
         for pair in failures:
             failures[pair] += int(sum(node not in pair for node in pieces) < needed)
         physical += size
@@ -130,6 +136,7 @@ def allocation(items, method, cold_ids, waste, deletion, archive, cfg, other_par
         "saving_cost": (deletion_bytes + archive_bytes) / GIB * cfg["price"],
         "saving_energy": (deletion_bytes + archive_bytes) / GIB * cfg["energy"],
         "nodes": node_bytes, "max_lost": max(failures.values()), "parts": parts,
+        "max_rebuild_read": max(rebuild_reads),
         "toxicity": toxicity, "index": 100 - toxicity if toxicity is not None else None,
     }
 

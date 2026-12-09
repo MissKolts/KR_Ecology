@@ -4,16 +4,19 @@ import io
 import math
 import os
 import secrets
-from datetime import date, datetime
+from datetime import datetime, timedelta
 from functools import wraps
+from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from cryptography.fernet import Fernet, InvalidToken
-from flask import (Flask, Response, abort, current_app, flash, g, redirect,
+from flask import (Blueprint, Flask, Response, abort, current_app, flash, g, redirect,
                    render_template, request, send_file, session, url_for)
 from redis import Redis
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -21,8 +24,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from . import backups, history
 from .assessment import METHODS, WEIGHTS, assess
 from .db import Action, Asset, Audit, User, connect, transaction, utc_now
-from .domain import (CATEGORIES, FILE_LIMIT, GIB, KINDS, LOGIN, ROLES, InputError,
-                     asset_data, assets_for, audit, day, fernet, number, open_token,
+from .domain import (CATEGORIES, FILE_LIMIT, KINDS, LOGIN, ROLES, InputError,
+                     asset_data, assets_for, audit, day, decode_content, fernet, number, open_token,
                      parse_metadata, rules, seal, set_value, settings)
 from .inventory import check_slots, file_fields, import_records, scan_folder
 from .lifecycle import ACTIONS, STATUSES, decide, request_action, run_retention, save_metadata
@@ -57,13 +60,14 @@ def create_app(state=None, redis_url=None):
         MAX_CONTENT_LENGTH=FILE_LIMIT + 1024 * 1024, SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("ECOLOGY_HTTPS") == "1",
-        REDIS_PREFIX=os.environ.get("ECOLOGY_REDIS_PREFIX", "ecology"),
+        REDIS_PREFIX=os.environ.get("ECOLOGY_REDIS_PREFIX", f"ecology:{sha256(key).hexdigest()[:12]}"),
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     )
     app.extensions["cipher"] = Fernet(key)
     app.extensions["sessions"] = connect(root / "catalog.sqlite3")
     address = redis_url or os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
     app.extensions["redis"] = Redis.from_url(address, socket_connect_timeout=.7, socket_timeout=.7,
-                                            retry_on_timeout=False)
+                                            retry=Retry(NoBackoff(), 0))
     try:
         app.config["LOCAL_TIMEZONE"] = ZoneInfo(os.environ.get("ECOLOGY_TZ", "Europe/Moscow"))
     except ZoneInfoNotFoundError:
@@ -184,8 +188,6 @@ def get_asset(db, key):
     return row
 
 
-from flask import Blueprint
-
 routes = Blueprint("web", __name__)
 
 
@@ -298,12 +300,13 @@ def export_report():
     writer.writerow(["Удельный расход, кВт·ч/ГиБ·мес.", print_number(cfg["energy"], 6)])
     writer.writerow(["Метод", "Физический объем, байт", "Токсичность", "Экологичность",
                      "Руб./мес.", "кВт·ч/мес.", "Избыточные или неактуальные байты",
-                     "Потенциал удаления, байт", "Потенциал архива, байт"])
+                     "Потенциал удаления, байт", "Потенциал архива, байт",
+                     "Максимальное чтение при восстановлении узла, байт"])
     for key, result in report["methods"].items():
         writer.writerow([METHODS[key], result["physical"], print_number(result["toxicity"]),
                          print_number(result["index"]), print_number(result["cost"], 4),
                          print_number(result["energy"], 6), result["waste"],
-                         result["delete_saving"], result["archive_saving"]])
+                         result["delete_saving"], result["archive_saving"], result["max_rebuild_read"]])
     writer.writerow(["Метрика", "Количество", "Доля, %", "Объем, байт"])
     for key, label in (("duplicate", "Дубликаты"), ("reserve", "Резервные копии"),
                        ("derived", "Производные копии"), ("dark", "Темные данные"),
@@ -373,7 +376,7 @@ def detail(key):
         managed = asset.content_token is not None
         _, _, report = report_data(db)
     return render_template("detail.html", item=item, managed=managed, flags=report["flags"][key],
-                           is_duplicate=key in report["keepers"])
+                           keeper=report["keepers"].get(key))
 
 
 @routes.route("/catalog/new", methods=["GET", "POST"])
@@ -395,6 +398,8 @@ def edit(key=None):
             fields = parse_metadata(request.form)
             if asset and asset.content_token is not None:
                 fields.update({k: old[k] for k in ("size", "sha256")})
+            elif asset and fields["size"] != old["size"]:
+                old.pop("compressed", None)
             if content is not None:
                 measured = file_fields(fields["name"], content)
                 for field, value in measured.items():
@@ -441,6 +446,8 @@ def sources():
     if g.user.role == "owner":
         root /= g.user.login
         root.mkdir(mode=0o700, exist_ok=True)
+    if root.is_symlink():
+        raise InputError("Каталог источников должен быть обычным каталогом.")
     if request.method == "POST":
         preset = {"category": request.form.get("category"), "kind": request.form.get("kind"),
                   "department": request.form.get("department", "").strip(),
@@ -467,7 +474,7 @@ def get_file(key):
         if asset.content_token is None:
             abort(404)
         item = asset_data(asset)
-        content = fernet().decrypt(asset.content_token)
+        content = decode_content(asset.content_token, item)
         audit(db, g.user.login, "Скачивание файла", f"{item['name']} · {key}")
     name = "".join(c for c in item["name"] if c.isprintable() and c not in "/\\") or "object.bin"
     return send_file(io.BytesIO(content), mimetype="application/octet-stream",
@@ -483,7 +490,7 @@ def verify_duplicate(key):
         _, _, report = report_data(db)
         if key not in report["keepers"]:
             raise InputError("Объект не является кандидатом на устранение дубликата.")
-        item["duplicate_confirmed"] = True
+        item["duplicate_confirmed"] = report["keepers"][key]
         save_metadata(asset, item)
         audit(db, g.user.login, "Подтверждение дубликата", f"{item['name']} · {key}")
     flash("Совпадение подтверждено дата-стюардом.")
