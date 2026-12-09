@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Экология хранения{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='charts.js') }}" defer></script>
+</head>
+<body class="{{ 'workspace' if g.user else 'guest' }}">
+  {% if g.user %}
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('web.dashboard') }}">Экология<br>хранения</a>
+    <nav aria-label="Главное меню">
+    {% macro nav(endpoint, label, related=()) %}
+      <a href="{{ url_for('web.' ~ endpoint) }}" {% if request.endpoint in ('web.' ~ endpoint,) + related %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endmacro %}
+      {{ nav('dashboard', 'Дашборд') }}
+      {{ nav('catalog', 'Каталог', ('web.detail', 'web.edit')) }}
+      {% if g.user.role in editors %}{{ nav('sources', 'Источники') }}{% endif %}
+      {{ nav('findings', 'Рекомендации') }}
+      {% if g.user.role != 'auditor' %}{{ nav('queue', 'Заявки') }}{% endif %}
+      {% if g.user.role in ('steward', 'admin') %}{{ nav('parameters', 'Параметры') }}{% endif %}
+      {% if g.user.role == 'admin' %}{{ nav('backup_page', 'Резервные копии') }}{{ nav('users', 'Пользователи') }}{% endif %}
+      {% if g.user.role in ('admin', 'auditor') %}{{ nav('journal', 'Журнал') }}{% endif %}
+      {{ nav('about', 'Об авторе') }}
+    </nav>
+    <div class="account">
+      <strong>{{ g.user.login }}</strong>
+      <span>{{ roles[g.user.role] }}</span>
+      <form action="{{ url_for('web.logout') }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="link" type="submit">Выйти</button>
+      </form>
+    </div>
+  </aside>
+  {% endif %}
+  <main class="{{ 'main' if g.user else 'auth-wrap' }}">
+    {% for message in get_flashed_messages() %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

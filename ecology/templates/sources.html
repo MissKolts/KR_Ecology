@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Источники · Экология хранения{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Инвентаризация источника</h1><p>Относительный путь внутри каталога источников</p></div></header>
+<section class="panel narrow">
+  <p>Доступный каталог</p><code>{{ root }}</code>
+  {% if result %}<div class="notice" role="status">Добавлено: {{ result[0] }}. Обновлено: {{ result[1] }}. Пропущено: {{ result[2] }}.</div>
+    {% if skipped %}<ul>{% for note in skipped %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+    <p><a href="{{ url_for('web.catalog') }}">Открыть каталог</a></p>
+  {% endif %}
+  <form class="form spaced" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Подкаталог<input name="relative" placeholder="пример"><small>Пустое поле означает каталог источников целиком.</small></label>
+    <div class="fields">
+      <label>Категория<select name="category">{% for key,label in categories.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+      <label>Роль копии<select name="kind">{% for key,label in kinds.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+      <label>Подразделение<input name="department" required maxlength="80"></label>
+      <label>Владелец в источнике<input name="holder" maxlength="100" placeholder="Взять из файловой системы"></label>
+    </div>
+    <button>Выполнить инвентаризацию</button>
+    <small>До 8 МиБ на файл и 32 МиБ на импорт. Исходные файлы остаются в каталоге источника.</small>
+  </form>
+</section>
+{% endblock %}

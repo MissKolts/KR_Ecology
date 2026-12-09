@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block content %}
+  <section class="panel narrow">
+    <h1>Действие не выполнено</h1>
+    <p role="alert">{{ message }}</p>
+    <a class="button secondary" href="{{ url_for('web.dashboard' if g.user else 'web.login') }}">Вернуться</a>
+  </section>
+{% endblock %}

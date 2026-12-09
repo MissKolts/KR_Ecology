@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Пользователи · Экология хранения{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Пользователи</h1><p>Учетные записи и их роли</p></div></header>
+<section class="panel"><div class="table-scroll"><table>
+<thead><tr><th>Логин</th><th>Роль</th><th>Назначение роли</th></tr></thead>
+<tbody>{% for user in users %}<tr><td>{{ user.login }}</td><td>{{ roles[user.role] }}</td><td>
+{% if user.id != g.user.id %}
+<form method="post" class="toolbar">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ user.id }}">
+  <select name="role" aria-label="Новая роль для {{ user.login }}">{% for key,label in roles.items() %}<option value="{{ key }}" {{ 'selected' if key == user.role }}>{{ label }}</option>{% endfor %}</select>
+  <button class="secondary">Назначить</button>
+</form>
+{% else %}Текущая учетная запись{% endif %}
+</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Заявки · Экология хранения{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Заявки</h1><p>Архивирование и удаление объектов каталога</p></div>
+  {% if g.user.role in ('admin','steward') %}
+  <form method="post" action="{{ url_for('web.retention_now') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary">Проверить сроки хранения</button>
+  </form>
+  {% endif %}
+</header>
+<section class="panel">
+{% if rows %}
+<div class="table-scroll"><table><thead><tr><th>Объект</th><th>Операция</th><th>Основание</th><th>Состояние</th>
+  {% if g.user.role == 'admin' %}<th>Решение</th>{% endif %}</tr></thead>
+<tbody>{% for row, reason in rows %}
+<tr>
+  <td>{% if row.asset_id in names %}<a href="{{ url_for('web.detail', key=row.asset_id) }}">{{ names[row.asset_id] }}</a>{% else %}{{ row.asset_id[:10] }}{% endif %}
+  <small>{{ row.created_at[:19]|replace('T', ' ') }} UTC</small></td>
+  <td>{{ actions[row.kind] }}</td><td>{{ reason }}</td><td>{{ statuses[row.status] }}</td>
+  {% if g.user.role == 'admin' %}<td>
+    {% if row.status == 'pending' %}
+    <form class="form compact" method="post" action="{{ url_for('web.decide_action', key=row.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="check"><input type="checkbox" name="confirm" value="yes"> Подтверждаю действие</label>
+      <div class="toolbar"><button name="decision" value="approve" class="{{ 'danger' if row.kind == 'delete' else '' }}">Выполнить</button>
+      <button name="decision" value="deny" class="secondary">Отклонить</button></div>
+    </form>
+    {% endif %}
+  </td>{% endif %}
+</tr>
+{% endfor %}</tbody></table></div>
+{% else %}<p>Заявок пока нет.</p>{% endif %}
+</section>
+{% endblock %}

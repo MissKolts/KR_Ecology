@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Каталог · Экология хранения{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><h1>Каталог</h1><p>Найдено {{ matches }} из {{ report.count }} объектов</p></div>
+  {% if g.user.role in editors %}<a class="button" href="{{ url_for('web.edit') }}">Добавить объект</a>{% endif %}
+</header>
+<section class="panel">
+<form class="form filters" method="get">
+  <label>Поиск<input name="q" placeholder="Имя, владелец, хеш" value="{{ args.get('q', '') }}"></label>
+  <label>Категория<select name="category"><option value="">Все</option>
+    {% for key, label in categories.items() %}<option value="{{ key }}" {{ 'selected' if args.get('category') == key }}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Тип<input name="type" placeholder="csv" value="{{ args.get('type', '') }}"></label>
+  <label>Размер от, байт<input name="min" type="number" min="0" value="{{ args.get('min', '') }}"></label>
+  <label>Размер до, байт<input name="max" type="number" min="0" value="{{ args.get('max', '') }}"></label>
+  <label>Обращение до<input name="accessed" type="date" value="{{ args.get('accessed', '') }}"></label>
+  <label>Сортировка<select name="sort">
+    {% for key, label in (('name','Название'),('size','Размер'),('modified','Изменение'),('accessed','Обращение'),('flags','Число признаков')) %}
+    <option value="{{ key }}" {{ 'selected' if args.get('sort','name') == key }}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <label>Порядок<select name="dir"><option value="asc">По возрастанию</option><option value="desc" {{ 'selected' if args.get('dir') == 'desc' }}>По убыванию</option></select></label>
+  <div class="toolbar"><button>Найти</button><a class="button secondary" href="{{ url_for('web.catalog') }}">Сбросить</a></div>
+</form>
+</section>
+<section class="panel">
+{% if items %}
+<div class="table-scroll"><table>
+<thead><tr><th>Объект</th><th>Категория</th><th class="num">Объем</th><th>Изменен</th><th>Обращение</th><th>Признаки</th></tr></thead>
+<tbody>{% for item in items %}
+<tr>
+  <td><a href="{{ url_for('web.detail', key=item.id) }}">{{ item.name }}</a><small>{{ item.department or 'Подразделение не указано' }} · {{ kinds[item.kind] }}{% if item.archived %} · Архив{% endif %}</small></td>
+  <td>{{ categories[item.category] }}</td><td class="num">{{ item.size|size }}</td>
+  <td class="nowrap">{{ item.modified or '—' }}</td><td class="nowrap">{{ item.accessed or '—' }}</td>
+  <td>{{ report.flags[item.id]|join(', ') or '—' }}</td>
+</tr>
+{% endfor %}</tbody>
+</table></div>
+{% else %}<p>По заданным условиям объектов нет.</p>{% endif %}
+{% if pages > 1 %}
+<div class="toolbar pagination">
+  {% if page > 1 %}<a class="button secondary" href="{{ url_for('web.catalog', page=page-1, **args) }}">Предыдущая</a>{% endif %}
+  <span>{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="button secondary" href="{{ url_for('web.catalog', page=page+1, **args) }}">Следующая</a>{% endif %}
+</div>
+{% endif %}
+</section>
+{% endblock %}

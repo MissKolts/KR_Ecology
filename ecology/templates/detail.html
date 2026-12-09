@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}{{ item.name }} · Экология хранения{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><a href="{{ url_for('web.catalog') }}">← Каталог</a><h1>{{ item.name }}</h1>
+  <p>{{ categories[item.category] }} · {{ kinds[item.kind] }} · {{ 'Архив' if item.archived else 'Активный объект' }}</p></div>
+  <div class="toolbar">
+  {% if managed %}<a class="button secondary" href="{{ url_for('web.get_file', key=item.id) }}">Скачать файл</a>{% endif %}
+  {% if g.user.role in editors %}<a class="button" href="{{ url_for('web.edit', key=item.id) }}">Редактировать</a>{% endif %}
+  </div>
+</header>
+<div class="split">
+  <section class="panel"><h2>Метаданные</h2>
+  <dl class="metrics">
+  {% for key,label in (('type','Тип'),('department','Подразделение'),('holder','Владелец в источнике'),
+    ('created','Создан'),('modified','Изменен'),('accessed','Последнее обращение'),
+    ('family','Семейство'),('version','Версия'),('source','Путь в источнике')) %}
+  <dt>{{ label }}</dt><dd>{{ item[key] or '—' }}</dd>{% endfor %}
+  <dt>Объем</dt><dd>{{ item.size|size }}</dd>
+  <dt>Происхождение</dt><dd>{{ {'model':'Модельный объект','manual':'Ручной ввод','folder':'Инвентаризация','upload':'Загрузка файла'}.get(item.origin, item.origin) }}</dd>
+  </dl>
+  <h3>SHA-256</h3><code>{{ item.sha256 or 'Не указан' }}</code>
+  </section>
+  <section class="panel"><h2>Проверка и действия</h2>
+    <p>{{ flags|join(', ') or 'Замечаний по правилам проверки нет.' }}</p>
+    {% if item.duplicate_confirmed and is_duplicate %}<p>Дубликат подтвержден дата-стюардом.</p>{% endif %}
+    {% if not item.duplicate_confirmed and is_duplicate and g.user.role == 'steward' %}
+    <form method="post" action="{{ url_for('web.verify_duplicate', key=item.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary">Подтвердить дубликат</button>
+    </form>
+    {% endif %}
+    {% if g.user.role in editors %}
+    <form class="form spaced" method="post" action="{{ url_for('web.asset_action', key=item.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Действие<select name="kind">{% if not item.archived %}<option value="archive">Архивирование</option>{% endif %}<option value="delete">Удаление</option></select></label>
+      <label>Основание<input name="reason" required minlength="3" maxlength="240"></label>
+      <button>Отправить заявку</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% block title %}Дашборд · Экология хранения{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><h1>Оценка хранения</h1>
+  <p>{{ 'Личный каталог' if g.user.role == 'owner' else 'Каталог организации' }} · {{ report.date }} · {{ report.count }} объектов · {{ users }} {{ 'пользователь' if users == 1 else 'пользователя в системе' }}</p></div>
+  <div class="toolbar">
+  {% if g.user.role in ('admin', 'auditor') %}<a class="button secondary" href="{{ url_for('web.export_report') }}">Скачать CSV</a>{% endif %}
+  {% if g.user.role != 'auditor' and report.count %}
+    <form method="post" action="{{ url_for('web.snapshot') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button>Сохранить срез</button>
+    </form>
+  {% endif %}
+  </div>
+</header>
+
+{% if not report.count %}
+<section class="panel"><h2>Каталог пока пуст</h2><p>Для сравнения схем загрузите файл, подключите каталог или добавьте карточку.</p>
+{% if g.user.role in editors %}<a class="button" href="{{ url_for('web.edit') }}">Добавить объект</a>{% endif %}</section>
+{% else %}
+<div class="kpis">
+  <section class="panel kpi"><span>Логический объем</span><strong>{{ report.logical|size }}</strong><small>До размещения по узлам</small></section>
+  <section class="panel kpi"><span>Индекс экологичности EC 4+2</span><strong>{{ report.methods.ec.index|num }} <small>/ 100</small></strong><small>Чем больше, тем лучше</small></section>
+  <section class="panel kpi"><span>Избыточные и неактуальные данные</span><strong>{{ (report.waste.share * 100)|num(1) }} %</strong><small>{{ report.waste.bytes|size }} без повторного счета</small></section>
+</div>
+<section class="panel">
+  <div class="section-head"><div><h2>Сравнение схем размещения</h2><p>Один каталог, шесть узлов. Оценка стоимости и энергии за месяц.</p></div></div>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Схема</th><th class="num">Физический объем</th><th class="num">Индекс</th><th class="num">Токсичность</th><th class="num">₽/мес.</th><th class="num">кВт·ч/мес.</th><th class="num">Избыточное и неактуальное</th></tr></thead>
+    <tbody>{% for key, row in report.methods.items() %}<tr>
+      <th scope="row">{{ methods[key] }}</th>
+      <td class="num">{{ row.physical|size }}</td><td class="num"><strong>{{ row.index|num }}</strong></td>
+      <td class="num">{{ row.toxicity|num }}</td><td class="num">{{ row.cost|num(2) }}</td>
+      <td class="num">{{ row.energy|num(3) }}</td>
+      <td class="num">{{ row.waste|size }}<small>{{ row.waste_cost|num(2) }} ₽ · {{ row.waste_energy|num(3) }} кВт·ч</small></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="fine">В худшей паре отказавших узлов потеряно объектов: {{ report.methods.replica.max_lost }} / {{ report.methods.ec.max_lost }} / {{ report.methods.tier.max_lost }}. Порядок соответствует строкам таблицы.</p>
+</section>
+
+<div class="split">
+  <section class="panel">
+    <h2>Объем по категориям</h2>
+    <div class="bars">
+    {% for key, value in report.by_category.items() %}
+      <div><span>{{ categories.get(key, key) }}</span><strong>{{ value|size }}</strong>
+      <meter min="0" max="{{ report.logical or 1 }}" value="{{ value }}">{{ value|size }}</meter></div>
+    {% endfor %}
+    </div>
+    <details><summary>По подразделениям и типам</summary>
+      <dl class="metrics">{% for key,value in report.by_department.items() %}<dt>{{ key }}</dt><dd>{{ value|size }}</dd>{% endfor %}</dl>
+      <dl class="metrics">{% for key,value in report.by_type.items() %}<dt>{{ key }}</dt><dd>{{ value|size }}</dd>{% endfor %}</dl>
+    </details>
+  </section>
+  <section class="panel">
+    <h2>Метрики каталога</h2>
+    <dl class="metrics">
+      <dt>Полные дубликаты</dt><dd>{{ report.duplicate.count }} · {{ (report.duplicate.share*100)|num(1) }} %</dd>
+      <dt>Резервные / производные копии</dt><dd>{{ (report.reserve.share*100)|num(1) }} % / {{ (report.derived.share*100)|num(1) }} %</dd>
+      <dt>Коэффициент сжатия gzip</dt><dd>{{ report.compression_factor|num(2) }}{% if report.compression_factor is not none %}×{% endif %}</dd>
+      <dt>Покрытие проверки сжатия</dt><dd>{{ (report.compression_coverage*100)|num(1) }} % объема</dd>
+      <dt>Без обращений {{ cfg.dark_days }} дн. и более</dt><dd>{{ (report.dark.share*100)|num(1) }} %</dd>
+      <dt>Срок хранения истек</dt><dd>{{ (report.expired.share*100)|num(1) }} %</dd>
+      <dt>Дата обращения известна</dt><dd>{{ (report.access_coverage*100)|num(1) }} % записей</dd>
+      <dt>Возраст ср. / макс., дней</dt><dd>{{ report.mean_age|num(1) }} / {{ report.max_age|num(0) }}</dd>
+      <dt>Неполные поля / нарушение формата / аномалии</dt>
+      <dd>{{ (report.quality.missing.share*100)|num(0) }} % / {{ (report.quality.invalid.share*100)|num(0) }} % / {{ (report.quality.anomalous.share*100)|num(0) }} %</dd>
+      <dt>Записи хотя бы с одним дефектом</dt><dd>{{ (report.quality.any.share*100)|num(1) }} %</dd>
+    </dl>
+  </section>
+</div>
+{% endif %}
+
+<section class="panel" id="history">
+  <h2>Динамика оценок</h2>
+  {% if history is none %}<p role="status">История недоступна. Проверьте соединение с Redis.</p>
+  {% elif not history %}<p>Сохраненные срезы появятся здесь.</p>
+  {% else %}
+    <div class="legend"><span class="replica">{{ methods.replica }}</span><span class="ec">{{ methods.ec }}</span><span class="tier">{{ methods.tier }}</span></div>
+    <canvas id="index-chart" height="230" aria-label="График индексов экологичности" role="img"
+            data-history="{{ history | tojson | forceescape }}"></canvas>
+    <details><summary>Срезы и изменение логического объема</summary>
+      <div class="table-scroll"><table>
+      <thead><tr><th>Дата оценки</th><th class="num">Объекты</th><th class="num">Объем</th><th class="num">Прирост к предыдущему</th>
+      {% for label in methods.values() %}<th class="num">{{ label }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for entry in history %}<tr>
+        <td>{{ entry.date }} <small>{{ entry.recorded_at[11:19] }} UTC</small></td>
+        <td class="num">{{ entry.count }}</td><td class="num">{{ entry.logical|size }}</td>
+        <td class="num">{{ (entry.logical - loop.previtem.logical)|size if loop.previtem is defined else '—' }}</td>
+        {% for key in methods %}<td class="num">{{ entry.indexes[key]|num }}</td>{% endfor %}
+      </tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+  {% endif %}
+</section>
+{% if report.count %}
+<section class="panel">
+  <h2>Распределение по узлам</h2>
+  <div class="table-scroll"><table>
+  <thead><tr><th>Схема</th>{% for n in range(1, 7) %}<th class="num">Узел {{ n }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for key, row in report.methods.items() %}<tr><th scope="row">{{ methods[key] }}</th>
+  {% for value in row.nodes %}<td class="num">{{ value|size }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="fine">Веса: объем {{ (weights[0]*100)|num(0) }} %, избыточность {{ (weights[1]*100)|num(0) }} %, актуальность {{ (weights[2]*100)|num(0) }} %, качество {{ (weights[3]*100)|num(0) }} %. Бюджет {{ cfg.budget|num(3) }} ГиБ. Тариф {{ cfg.price|num }} ₽/(ГиБ·мес.), расход {{ cfg.energy|num(4) }} кВт·ч/(ГиБ·мес.).</p>
+</section>
+{% endif %}
+{% endblock %}

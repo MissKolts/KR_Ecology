@@ -21,7 +21,7 @@ SAMPLE_SCALE = 131072
 # Номер образца определяет содержимое. Одинаковый номер означает полную копию.
 SCENARIO = [
     ("sales_v1.csv", "reports", "Продажи", "primary", 300, 180, 1),
-    ("sales_v2.csv", "reports", "Продажи", "primary", 160, 100, 2),
+    ("sales_v2.csv", "reports", "Продажи", "primary", 160, 45, 2),
     ("sales_v3.csv", "reports", "Продажи", "primary", 30, 3, 3),
     ("sales_copy.csv", "reports", "Продажи", "primary", 30, 28, 3),
     ("daily.csv", "reports", "Продажи", "primary", 18, 2, 4),

@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Рекомендации · Экология хранения{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Рекомендации</h1><p>Сценарии пересмотра копий, версий и сроков хранения</p></div></header>
+{% if report.count %}
+<section class="panel">
+  <h2>Расчетный эффект</h2>
+  <div class="table-scroll"><table>
+  <thead><tr><th>Схема</th><th class="num">Удаление</th><th class="num">Перевод в архив</th><th class="num">Экономия, ₽/мес.</th><th class="num">кВт·ч/мес.</th></tr></thead>
+  <tbody>{% for key, row in report.methods.items() %}<tr><th scope="row">{{ methods[key] }}</th>
+    <td class="num">{{ row.delete_saving|size }}</td><td class="num">{{ row.archive_saving|size }}</td>
+    <td class="num">{{ row.saving_cost|num(2) }}</td><td class="num">{{ row.saving_energy|num(3) }}</td>
+  </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="fine">Для объектов с предложением удаления учтен только один сценарий. Для комбинированной схемы часть неактуальных данных уже размещена с кодированием 4+2.</p>
+</section>
+{% for ids, label in ((report.delete_ids, 'Кандидаты на удаление'), (report.archive_ids, 'Кандидаты на архивирование')) %}
+<section class="panel">
+  <h2>{{ label }}</h2>
+  {% if not ids %}<p>Кандидатов нет.</p>{% else %}
+  <div class="table-scroll"><table><thead><tr><th>Объект</th><th>Основание</th><th>Логический объем</th></tr></thead><tbody>
+  {% for key in ids %}<tr>
+    <td><a href="{{ url_for('web.detail', key=key) }}">{{ records[key].name }}</a></td>
+    <td>{{ report.flags[key]|join(', ') }}{% if key in keepers %}<small>Предлагается оставить {{ keepers[key] }}</small>{% endif %}</td>
+    <td class="num">{{ records[key].size|size }}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% endif %}
+</section>
+{% endfor %}
+<section class="panel">
+  <h2>Наборы версий</h2>
+  {% for names in report.versions %}<p>{{ names|join(' → ') }}</p>{% else %}<p>Групп с разными версиями не найдено.</p>{% endfor %}
+  <p class="fine">Связанные версии группируются по семейству, владельцу, подразделению и категории. Дата изменения определяет последнюю версию.</p>
+</section>
+{% else %}
+<section class="panel"><p>Добавьте объекты, чтобы получить рекомендации.</p></section>
+{% endif %}
+{% endblock %}

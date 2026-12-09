@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Вход' if mode == 'login' else 'Регистрация' }} · Экология хранения{% endblock %}
+{% block content %}
+<section class="panel auth">
+  <div class="auth-brand">Экология хранения</div>
+  <h1>{{ 'Вход' if mode == 'login' else 'Регистрация' }}</h1>
+  {% if error %}<div class="notice warn" role="alert">{{ error }}</div>{% endif %}
+  <form class="form" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Логин
+      <input name="login" required minlength="3" maxlength="32" autocomplete="username" autofocus>
+    </label>
+    <label>Пароль
+      <input type="password" name="password" required maxlength="128"
+             {% if mode == 'register' %}minlength="12"{% endif %}
+             autocomplete="{{ 'current-password' if mode == 'login' else 'new-password' }}">
+    </label>
+    <button>{{ 'Войти' if mode == 'login' else 'Зарегистрироваться' }}</button>
+  </form>
+  {% if mode == 'login' %}<a href="{{ url_for('web.register') }}">Создать учетную запись</a>
+  {% else %}<a href="{{ url_for('web.login') }}">Вернуться ко входу</a>{% endif %}
+</section>
+{% endblock %}

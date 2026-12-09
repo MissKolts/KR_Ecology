@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Параметры · Экология хранения{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Параметры</h1><p>Исходные данные для оценки и правила хранения</p></div></header>
+<div class="split">
+<section class="panel">
+  <h2>Параметры оценки</h2>
+  <form class="form" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="section" value="assessment">
+    <label>Бюджет физического объема, ГиБ<input type="number" name="budget" step="any" min="0.000001" value="{{ cfg.budget }}" required></label>
+    <label>Порог отсутствия обращений, дней<input type="number" name="dark_days" min="1" value="{{ cfg.dark_days }}" required></label>
+    <label>Стоимость, ₽/(ГиБ·мес.)<input type="number" name="price" step="any" min="0" value="{{ cfg.price }}" required></label>
+    <label>Удельный расход, кВт·ч/(ГиБ·мес.)<input type="number" name="energy" step="any" min="0" value="{{ cfg.energy }}" required></label>
+    <button>Сохранить параметры</button>
+  </form>
+</section>
+<section class="panel">
+  <h2>Правила хранения</h2><p>Сроки в днях с даты последнего изменения.</p>
+  <form class="form" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="section" value="retention">
+    {% for key,label in categories.items() %}
+    <fieldset><legend>{{ label }}</legend>
+      <div class="fields">
+        <label>До архива<input type="number" name="{{ key }}_archive" min="1" max="36500" value="{{ policy[key][0] }}" required></label>
+        <label>До окончания срока<input type="number" name="{{ key }}_expire" min="1" max="36500" value="{{ policy[key][1] }}" required></label>
+      </div>
+    </fieldset>
+    {% endfor %}
+    <button>Сохранить правила</button>
+  </form>
+</section>
+</div>
+{% endblock %}

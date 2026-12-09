@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Карточка объекта · Экология хранения{% endblock %}
+{% block content %}
+<header class="page-head"><div><a href="{{ url_for('web.detail', key=key) if key else url_for('web.catalog') }}">← Назад</a>
+  <h1>{{ 'Редактирование объекта' if key else 'Новый объект' }}</h1></div></header>
+<section class="panel">
+  <form class="form" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if key %}<input type="hidden" name="revision" value="{{ item.revision }}">{% endif %}
+    <div class="fields">
+    <label>Наименование<input name="name" maxlength="240" required value="{{ item.name }}"></label>
+    <label>Подразделение<input name="department" maxlength="80" value="{{ item.department }}"></label>
+    <label>Категория<select name="category">{% for cat, label in categories.items() %}<option value="{{ cat }}" {{ 'selected' if cat == item.category }}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Роль копии<select name="kind">{% for kind, label in kinds.items() %}<option value="{{ kind }}" {{ 'selected' if kind == item.kind }}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Владелец в источнике<input name="holder" maxlength="100" value="{{ item.holder }}"></label>
+    <label>Тип файла<input name="type" maxlength="24" value="{{ item.type }}" placeholder="csv"></label>
+    <label>Семейство<input name="family" maxlength="150" value="{{ item.family }}"></label>
+    <label>Версия<input name="version" maxlength="32" value="{{ item.version }}"></label>
+    {% for key,label in (('created','Создан'),('modified','Изменен'),('accessed','Последнее обращение')) %}
+    <label>{{ label }}<input type="date" name="{{ key }}" value="{{ item[key] }}"></label>{% endfor %}
+    <label>Объем, байт<input name="size" type="number" min="0" value="{{ item.size }}" {{ 'readonly' if managed }}></label>
+    <label class="span">SHA-256<input name="sha256" maxlength="64" value="{{ item.sha256 }}" {{ 'readonly' if managed }}></label>
+    {% if not key %}<label class="span">Файл, до 8 МиБ <input type="file" name="upload"><small>При загрузке объем и SHA-256 заполняются по содержимому.</small></label>{% endif %}
+    </div>
+    <button>Сохранить</button>
+  </form>
+</section>
+{% endblock %}

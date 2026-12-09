@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Журнал · Экология хранения{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Журнал</h1><p>Последние 300 событий</p></div></header>
+<section class="panel">
+  {% if rows %}<div class="table-scroll"><table>
+  <thead><tr><th>Дата и время, UTC</th><th>Пользователь</th><th>Событие</th><th>Подробности</th></tr></thead>
+  <tbody>{% for row, detail in rows %}<tr><td class="nowrap">{{ row.time[:19]|replace('T',' ') }}</td><td>{{ row.actor }}</td><td>{{ row.event }}</td><td>{{ detail or '—' }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% else %}<p>Событий пока нет.</p>{% endif %}
+</section>
+{% endblock %}
